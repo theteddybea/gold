@@ -486,19 +486,24 @@ M.play=()=>{M.want=true;M.paused=false;
   if(M.a){M.muted=false;M.a.muted=false;M.a.volume=.08;M.a.play().then(()=>{M.started=M.on=true;eqs();M.fade()}).catch(()=>{});return}
   if(M.p&&M.ready){M.muted=false;M.p.unMute();M.p.setVolume(8);M.p.playVideo();M.fade();if(M.p.getPlayerState()===1){M.started=M.on=true;eqs()}}};
 M.pause=()=>{M.want=false;M.paused=true;M.on=false;eqs();clearInterval(M.f);if(M.a)M.a.pause();else if(M.p&&M.ready)M.p.pauseVideo()};
+/* try to start WITH sound first (works when the browser allows it); if blocked, start muted and the first tap unmutes */
+M.tryAuto=()=>{if(M.a){M.a.volume=.08;M.a.play().then(()=>{M.started=M.on=true;eqs();M.fade()}).catch(()=>{M.muted=true;M.a.muted=true;M.a.play().catch(()=>{})});return}
+  try{M.muted=false;M.p.unMute();M.p.setVolume(8);M.p.playVideo()}catch(e){}
+  setTimeout(()=>{try{if(M.started)return;if(M.p.getPlayerState()===1){M.muted=false;M.started=M.on=true;eqs();M.fade()}else{M.muted=true;M.p.mute();M.p.playVideo()}}catch(e){}},1500)};
 const useYT=()=>{const t=document.createElement('script');t.src='https://www.youtube.com/iframe_api';document.head.appendChild(t);
   window.onYouTubeIframeAPIReady=()=>{const pv={controls:0,disablekb:1,playsinline:1,rel:0,modestbranding:1,fs:0,iv_load_policy:3};if(/^http/.test(location.protocol))pv.origin=location.origin;
     M.p=new YT.Player('ytp',{width:200,height:200,videoId:YT_ID,playerVars:pv,events:{
-      onReady:()=>{M.ready=true;if(M.gest)M.play();else{M.muted=true;M.p.mute();M.p.playVideo()}},
+      onReady:()=>{M.ready=true;if(M.gest)M.play();else M.tryAuto()},
       onStateChange:e=>{if(e.data===1&&!M.muted){M.started=M.on=true;eqs()}else if(e.data===0){M.p.seekTo(0);M.p.playVideo()}else if(e.data===2){M.on=false;eqs();if(M.want&&document.hidden)M.p.playVideo()}},
       onError:()=>{M.on=false;eqs();toast('Music could not load here. Tap Music to retry.')}}})}};
-{const a=new Audio();a.preload='auto';a.addEventListener('error',useYT,{once:true});a.addEventListener('loadedmetadata',()=>{M.a=a;a.loop=true;M.ready=true;if(M.gest)M.play();else{M.muted=true;a.muted=true;a.play().catch(()=>{})}},{once:true});a.src=AUDIO_FILE}
+{const a=new Audio();a.preload='auto';a.addEventListener('error',useYT,{once:true});a.addEventListener('loadedmetadata',()=>{M.a=a;a.loop=true;M.ready=true;if(M.gest)M.play();else M.tryAuto()},{once:true});a.src=AUDIO_FILE}
 /* browsers block sound until the first tap/click/key: the very first one starts the music (low, fading up) */
 const ul=()=>{M.gest=true;if(M.started||M.paused)return;const n=performance.now();if(n-M.t<600)return;M.t=n;M.play()};
 ['mousedown','pointerup','keydown','touchend','click'].forEach(n=>addEventListener(n,ul,true));
 /* keep playing when the tab is hidden / minimized */
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&M.want){if(M.a)M.a.play().catch(()=>{});else if(M.p&&M.ready&&M.p.getPlayerState()!==1)M.p.playVideo()}});
 $('#snd').onclick=()=>M.on?M.pause():M.play();eqs();
+setTimeout(()=>{if(!M.started&&!M.paused)toast('Tap anywhere to start the music')},3500);
 /* ---------- extra motion ---------- */
 (function(){
   const c=$('#dust'),x=c.getContext('2d');let W,H,ps=[];
